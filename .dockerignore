@@ -1,0 +1,9 @@
+.artifacts
+.venv
+.git
+.pytest_cache
+__pycache__
+data
+SMSSpamCollection
+*.joblib
+*.zip

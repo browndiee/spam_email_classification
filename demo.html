@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SMS Spam Classifier · Trần Khánh Duyên</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #162723;
+      --muted: #526761;
+      --line: #dce6df;
+      --paper: #f5f8f4;
+      --accent: #1c5c46;
+      --tint: #e5f1e8;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); }
+    a { color: var(--accent); }
+    .shell { max-width: 1120px; margin-inline: auto; padding-inline: clamp(18px, 4vw, 46px); }
+    header { border-bottom: 1px solid var(--line); }
+    header .shell { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; }
+    header a { text-underline-offset: 4px; }
+    main { padding-block: clamp(30px, 6vw, 68px) 44px; }
+    h1, h2, p { margin: 0; }
+    h1 { max-width: 720px; font-size: clamp(2.05rem, 5.25vw, 4.25rem); letter-spacing: -.055em; line-height: 1.04; }
+    h2 { font-size: 1.21rem; letter-spacing: -.015em; }
+    .intro { max-width: 615px; margin-top: 15px; color: var(--muted); line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: 1.12fr .88fr; gap: 20px; margin-top: 28px; }
+    .panel { min-width: 0; padding: clamp(19px, 3vw, 27px); background: #fff; border: 1px solid var(--line); border-radius: 16px; }
+    label { display: block; margin-top: 17px; font-weight: 600; }
+    textarea { display: block; width: 100%; min-height: 112px; resize: vertical; margin-top: 7px; padding: 12px; color: inherit; background: #fafcf9; border: 1px solid #adc3b7; border-radius: 9px; font: inherit; line-height: 1.5; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--tint); }
+    button:disabled { opacity: .65; cursor: wait; }
+    .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .primary:hover { background: #174b39; }
+    #prediction { min-height: 54px; margin-top: 18px; padding: 13px; border-radius: 9px; background: var(--tint); line-height: 1.5; }
+    #prediction[data-kind="spam"] { background: #fff2dc; color: #623b0b; }
+    #prediction[data-kind="error"] { background: #fdeceb; color: #752923; }
+    .support { color: var(--muted); margin-top: 12px; font-size: .875rem; line-height: 1.55; }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 15px; }
+    .stat { background: var(--paper); padding: 9px 7px; min-width: 0; border-radius: 7px; }
+    .stat span { display: block; font-size: .79rem; color: var(--muted); }
+    .stat strong { display: block; margin-top: 3px; font-size: clamp(1rem, 2vw, 1.38rem); font-variant-numeric: tabular-nums; }
+    table { border-collapse: collapse; width: 100%; margin-top: 15px; font-size: .865rem; }
+    caption { text-align: left; font-weight: 650; padding-bottom: 5px; }
+    td, th { padding: 7px 5px; text-align: center; border-top: 1px solid var(--line); }
+    th:first-child { text-align: left; }
+    td { font-variant-numeric: tabular-nums; }
+    footer { border-top: 1px solid var(--line); padding-block: 15px; color: var(--muted); font-size: .875rem; }
+    @media (max-width: 740px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell">
+      <strong>Trần Khánh Duyên</strong>
+      <a href="/docs">API docs</a>
+    </div>
+  </header>
+  <main class="shell">
+    <h1>SMS Spam Classifier</h1>
+    <p class="intro">Test an SMS against a model trained on the UCI SMS Spam Collection. See its prediction alongside the results on held-out messages.</p>
+    <div class="grid">
+      <section class="panel" aria-labelledby="prediction-title">
+        <h2 id="prediction-title">Try a message</h2>
+        <form id="form">
+          <label for="message">SMS text</label>
+          <textarea id="message" name="text" required maxlength="2000" placeholder="Enter a sample message"></textarea>
+          <div class="actions">
+            <button id="classify" class="primary" type="submit">Classify</button>
+            <button class="example" type="button" data-text="I will meet you outside the library at 5.">Example: legitimate</button>
+            <button class="example" type="button" data-text="Congratulations! You have won a free prize. Claim your reward today.">Example: spam</button>
+          </div>
+        </form>
+        <p id="prediction" role="status">The result will appear here.</p>
+        <p class="support">Use sample text for this demo. This model was evaluated on an older English-language corpus.</p>
+      </section>
+      <section class="panel" aria-labelledby="metrics-title">
+        <h2 id="metrics-title">Held-out test results</h2>
+        <p class="support" id="test-summary" role="status">Loading the model’s evaluation…</p>
+        <div class="stats">
+          <div class="stat"><span>Spam precision</span><strong id="precision">—</strong></div>
+          <div class="stat"><span>Spam recall</span><strong id="recall">—</strong></div>
+          <div class="stat"><span>Spam F1</span><strong id="f1">—</strong></div>
+        </div>
+        <table>
+          <caption>Confusion matrix</caption>
+          <thead><tr><th scope="col">Actual label</th><th scope="col">Predicted ham</th><th scope="col">Predicted spam</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Ham</th><td id="true_negative">—</td><td id="false_positive">—</td></tr>
+            <tr><th scope="row">Spam</th><td id="false_negative">—</td><td id="true_positive">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </main>
+  <footer><div class="shell">Dataset · <a href="https://doi.org/10.24432/C5CC84">UCI SMS Spam Collection</a></div></footer>
+  <script>
+    const form = document.querySelector('#form');
+    const message = document.querySelector('#message');
+    const classify = document.querySelector('#classify');
+    const prediction = document.querySelector('#prediction');
+    const testSummary = document.querySelector('#test-summary');
+    const asPercent = new Intl.NumberFormat('en', {style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+    for (const example of document.querySelectorAll('.example')) {
+      example.addEventListener('click', () => {
+        message.value = example.dataset.text;
+        message.setCustomValidity('');
+        message.focus();
+      });
+    }
+
+    message.addEventListener('input', () => message.setCustomValidity(''));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const text = message.value.trim();
+      if (!text) {
+        message.setCustomValidity('Enter a non-empty message.');
+        message.reportValidity();
+        return;
+      }
+      classify.disabled = true;
+      prediction.dataset.kind = '';
+      prediction.textContent = 'Classifying…';
+      try {
+        const response = await fetch('/predict', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({text}),
+        });
+        if (!response.ok) throw new Error('Prediction unavailable');
+        const result = await response.json();
+        const label = result.label === 'spam' ? 'Spam' : 'Legitimate';
+        prediction.dataset.kind = result.label;
+        prediction.textContent = `${label} · spam score ${asPercent.format(result.spam_score)} · decision threshold ${asPercent.format(result.threshold)}`;
+      } catch {
+        prediction.dataset.kind = 'error';
+        prediction.textContent = 'Could not classify. Check that the app is running with a trained model.';
+      } finally {
+        classify.disabled = false;
+      }
+    });
+
+    async function showMetrics() {
+      try {
+        const response = await fetch('/metrics');
+        if (!response.ok) throw new Error('Metrics unavailable');
+        const report = await response.json();
+        const test = report.model.test;
+        const count = report.splits.test.ham + report.splits.test.spam;
+        testSummary.textContent = `${count.toLocaleString('en')} messages · ${report.model.name}`;
+        for (const key of ['precision', 'recall', 'f1']) {
+          document.getElementById(key).textContent = asPercent.format(test[key]);
+        }
+        for (const [key, value] of Object.entries(test.confusion_matrix)) {
+          document.getElementById(key).textContent = value;
+        }
+      } catch {
+        testSummary.textContent = 'Train the model and restart the app to show test results.';
+      }
+    }
+    showMetrics();
+  </script>
+</body>
+</html>
